@@ -1,0 +1,36 @@
+name: Shop Growth Agent
+
+on:
+  schedule:
+    - cron: "17 5 * * *"   # every day around 06:17/07:17 Dutch time
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "daily, weekly or auto"
+        default: auto
+
+permissions:
+  contents: write
+
+concurrency: growth-agent
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r growth-agent/requirements.txt
+      - name: Run the agent
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python growth-agent/agent.py ${{ github.event.inputs.mode || 'auto' }}
+      - name: Save its memory and report
+        run: |
+          git config user.name "shop-growth-agent"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add growth-agent/memory growth-agent/reports
+          git diff --cached --quiet || git commit -m "Growth agent: $(date +%F)"
+          git push
